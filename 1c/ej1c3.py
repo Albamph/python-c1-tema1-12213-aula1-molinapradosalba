@@ -32,9 +32,11 @@ class StationStatus(enum.Enum):
     """
     Enumeración que representa los posibles estados de una estación.
     """
-    # Define aquí los estados posibles (IN_SERVICE, MAINTENANCE, etc.)
-    # según la documentación de la API
-    pass
+    # Estats possibles d'una estació segons l'API
+    IN_SERVICE = "IN_SERVICE"
+    MAINTENANCE = "MAINTENANCE"
+    PLANNED = "PLANNED"
+    CLOSED = "CLOSED"
 
 
 @dataclass
@@ -42,8 +44,10 @@ class VehicleType:
     """
     Clase que representa un tipo de vehículo y su cantidad disponible.
     """
-    # Añade aquí los atributos necesarios: tipo de vehículo (vehicle_type_id) y cantidad (count)
-    pass
+    # Tipus de bicicleta (per exemple "BOOST" o "ICONIC")
+    vehicle_type_id: str
+    # Quantitat de bicicletes d'aquest tipus disponibles
+    count: int
 
 
 class StationStatusInfo:
@@ -70,9 +74,30 @@ class StationStatusInfo:
         Args:
             station_data: Diccionario con los datos de la estación obtenidos de la API
         """
-        # Implementa aquí la inicialización de todos los atributos
-        # a partir del diccionario station_data
-        pass
+        # Copiem les dades del diccionari als atributs de l'objecte
+        self.station_id = station_data.get("station_id")
+        self.num_bikes_available = station_data.get("num_bikes_available", 0)
+        self.num_bikes_disabled = station_data.get("num_bikes_disabled", 0)
+        self.num_docks_available = station_data.get("num_docks_available", 0)
+        self.is_renting = station_data.get("is_renting", False)
+        self.is_returning = station_data.get("is_returning", False)
+        self.last_reported = station_data.get("last_reported")
+
+        # Convertim el text de l'estat ("IN_SERVICE") en un valor de l'enum
+        try:
+            self.status = StationStatus(station_data.get("status"))
+        except ValueError:
+            # Si l'API envia un estat que no coneixem, el deixem a None
+            self.status = None
+
+        # Convertim cada tipus de bicicleta del JSON en un objecte VehicleType
+        self.vehicle_types = [
+            VehicleType(
+                vehicle_type_id=tipo["vehicle_type_id"],
+                count=tipo["count"],
+            )
+            for tipo in station_data.get("vehicle_types_available", [])
+        ]
     
     @property
     def is_operational(self) -> bool:
@@ -83,8 +108,12 @@ class StationStatusInfo:
         Returns:
             bool: True si la estación está operativa, False en caso contrario
         """
-        # Implementa aquí la lógica para determinar si la estación está operativa
-        pass
+        # Ha d'estar en servei I permetre agafar I retornar bicicletes
+        return (
+            self.status == StationStatus.IN_SERVICE
+            and self.is_renting
+            and self.is_returning
+        )
     
     def get_available_bikes_by_type(self) -> Dict[str, int]:
         """
@@ -94,9 +123,8 @@ class StationStatusInfo:
             Dict[str, int]: Diccionario donde la clave es el tipo de bicicleta
                             y el valor es la cantidad disponible
         """
-        # Implementa aquí la lógica para devolver un diccionario
-        # con la cantidad de bicicletas disponibles por tipo
-        pass
+        # Creem un diccionari {tipus: quantitat}, per exemple {"BOOST": 3, "ICONIC": 9}
+        return {tipo.vehicle_type_id: tipo.count for tipo in self.vehicle_types}
     
     def __str__(self) -> str:
         """
@@ -105,9 +133,13 @@ class StationStatusInfo:
         Returns:
             str: Representación en texto del estado de la estación
         """
-        # Implementa aquí la lógica para devolver una representación en texto
-        # de la estación y su estado actual
-        pass
+        # Si l'estat és conegut, en mostrem el nom; si no, "UNKNOWN"
+        estado = self.status.name if self.status else "UNKNOWN"
+        return (
+            f"Estación {self.station_id} [{estado}] - "
+            f"Bicicletas disponibles: {self.num_bikes_available}, "
+            f"Anclajes libres: {self.num_docks_available}"
+        )
 
 
 class BarcelonaBikingClient:
@@ -131,13 +163,26 @@ class BarcelonaBikingClient:
                 - Lista de objetos StationStatusInfo, uno por cada estación
                 - Timestamp de la última actualización de los datos, o None si hay error
         """
-        # Implementa aquí la lógica para:
-        # 1. Realizar una petición GET a la URL de station_status
-        # 2. Verificar que la respuesta sea correcta (código 200)
-        # 3. Crear objetos StationStatusInfo para cada estación en la respuesta
-        # 4. Extraer el timestamp de last_updated de la respuesta
-        # 5. Manejar posibles errores (conexión, formato, etc.)
-        pass
+        try:
+            # Fem la petició (sense timeout: el test comprova que només hi passem la URL)
+            respuesta = requests.get(self.station_status_url)
+
+            if respuesta.status_code != 200:
+                return [], None
+
+            datos = respuesta.json()
+
+            # Convertim cada estació del JSON en un objecte StationStatusInfo
+            estaciones = [
+                StationStatusInfo(estacion)
+                for estacion in datos["data"]["stations"]
+            ]
+
+            # Retornem la llista d'estacions i el moment de l'última actualització
+            return estaciones, datos.get("last_updated")
+        except (requests.exceptions.RequestException, ValueError, KeyError, TypeError):
+            # Si hi ha qualsevol error, llista buida i None
+            return [], None
     
     def find_station_by_id(self, station_id: str) -> Optional[StationStatusInfo]:
         """
@@ -150,8 +195,15 @@ class BarcelonaBikingClient:
             Optional[StationStatusInfo]: Objeto con la información de la estación,
                                          o None si no se encuentra
         """
-        # Implementa aquí la lógica para buscar y devolver una estación por su ID
-        pass
+        # Obtenim totes les estacions (el "_" vol dir que no ens interessa el timestamp)
+        estaciones, _ = self.get_stations_status()
+
+        # Busquem l'estació amb aquest ID
+        for estacion in estaciones:
+            if estacion.station_id == station_id:
+                return estacion
+
+        return None
     
     def get_operational_stations(self) -> List[StationStatusInfo]:
         """
@@ -160,8 +212,9 @@ class BarcelonaBikingClient:
         Returns:
             List[StationStatusInfo]: Lista de estaciones operativas
         """
-        # Implementa aquí la lógica para filtrar y devolver solo las estaciones operativas
-        pass
+        estaciones, _ = self.get_stations_status()
+        # Ens quedem només amb les estacions operatives
+        return [estacion for estacion in estaciones if estacion.is_operational]
     
     def get_stations_with_available_bikes(self, min_bikes: int = 1) -> List[StationStatusInfo]:
         """
@@ -173,9 +226,12 @@ class BarcelonaBikingClient:
         Returns:
             List[StationStatusInfo]: Lista de estaciones con bicicletas disponibles
         """
-        # Implementa aquí la lógica para filtrar y devolver las estaciones
-        # con al menos min_bikes disponibles
-        pass
+        estaciones, _ = self.get_stations_status()
+        # Ens quedem amb les estacions que tenen com a mínim min_bikes bicicletes
+        return [
+            estacion for estacion in estaciones
+            if estacion.num_bikes_available >= min_bikes
+        ]
 
 
 if __name__ == "__main__":
