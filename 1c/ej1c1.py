@@ -34,7 +34,20 @@ def get_gbfs_feeds():
     # 2. Verificar que la respuesta sea correcta (código 200)
     # 3. Devolver los datos en formato JSON
     # 4. Manejar posibles errores (conexión, formato, etc.)
-    pass
+    try:
+        # Fem la petició GET (sense timeout: el test comprova que només hi passem la URL)
+        respuesta = requests.get(base_url)
+
+        # Si tot va bé, retornem el JSON convertit a diccionari
+        if respuesta.status_code == 200:
+            return respuesta.json()
+
+        # Si el codi no és 200, retornem None
+        return None
+    except (requests.exceptions.RequestException, ValueError):
+        # RequestException: errors de connexió, etc.
+        # ValueError: la resposta no és un JSON vàlid
+        return None
 
 
 def extract_feeds_info(feeds_data):
@@ -53,7 +66,20 @@ def extract_feeds_info(feeds_data):
     # 2. Extraer la lista de feeds para el idioma inglés (en)
     # 3. Crear y devolver una lista con la información relevante de cada feed
     # 4. Manejar posibles errores en la estructura de los datos
-    pass
+    # Si no hi ha dades, no podem fer res
+    if feeds_data is None:
+        return None
+
+    try:
+        # Obrim les capes del JSON fins arribar a la llista de feeds en anglès
+        feeds = feeds_data["data"]["en"]["feeds"]
+
+        # Creem una llista nova amb només el nom i la URL de cada feed
+        return [{"name": feed["name"], "url": feed["url"]} for feed in feeds]
+    except (KeyError, TypeError):
+        # KeyError: falta alguna clau ("data", "en"...)
+        # TypeError: l'estructura no és la que esperàvem
+        return None
 
 def print_feeds_summary(feeds_info):
     """
