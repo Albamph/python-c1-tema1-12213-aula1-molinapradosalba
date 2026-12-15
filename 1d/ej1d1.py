@@ -34,7 +34,8 @@ def listar_sistemas_disponibles() -> List[str]:
     """
     # Implementa aquí la lógica para obtener y devolver la lista
     # de sistemas disponibles en pybikes
-    pass
+    # Cada "instància" de pybikes és un sistema de bicicletes; ens quedem amb el seu tag
+    return [instancia["tag"] for _, instancia in pybikes.get_instances()]
 
 
 def buscar_sistema_por_ciudad(ciudad: str) -> List[str]:
@@ -49,7 +50,14 @@ def buscar_sistema_por_ciudad(ciudad: str) -> List[str]:
     """
     # Implementa aquí la lógica para buscar y devolver sistemas
     # que coincidan con la ciudad especificada
-    pass
+    resultado = []
+    for _, instancia in pybikes.get_instances():
+        # La ciutat es troba dins de "meta"; si no hi és, fem servir un text buit
+        ciudad_sistema = instancia.get("meta", {}).get("city", "")
+        # Comparem en minúscules perquè "barcelona" i "Barcelona" coincideixin
+        if ciudad.lower() in ciudad_sistema.lower():
+            resultado.append(instancia["tag"])
+    return resultado
 
 
 def obtener_info_sistema(tag: str) -> Dict[str, Any]:
@@ -64,7 +72,13 @@ def obtener_info_sistema(tag: str) -> Dict[str, Any]:
     """
     # Implementa aquí la lógica para obtener y devolver
     # los metadatos del sistema especificado
-    pass
+    try:
+        # pybikes.get() crea l'objecte del sistema; .meta conté les seves metadades
+        sistema = pybikes.get(tag)
+        return sistema.meta
+    except Exception:
+        # Si el sistema no existeix, pybikes llança un error: retornem None
+        return None
 
 
 def obtener_estaciones(tag: str) -> Optional[List]:
@@ -79,7 +93,13 @@ def obtener_estaciones(tag: str) -> Optional[List]:
     """
     # Implementa aquí la lógica para obtener y devolver
     # la lista de estaciones del sistema especificado
-    pass
+    try:
+        sistema = pybikes.get(tag)
+        # update() descarrega de l'API les dades actuals de les estacions
+        sistema.update()
+        return sistema.stations
+    except Exception:
+        return None
 
 
 def crear_dataframe_estaciones(estaciones: List) -> pd.DataFrame:
@@ -95,7 +115,18 @@ def crear_dataframe_estaciones(estaciones: List) -> pd.DataFrame:
     # Implementa aquí la lógica para convertir la lista de estaciones
     # en un DataFrame de pandas con al menos las columnas:
     # nombre, latitud, longitud, bicicletas disponibles, espacios libres
-    pass
+    columnas = ["name", "latitude", "longitude", "bikes", "free"]
+    filas = []
+    for estacion in estaciones:
+        filas.append({
+            "name": estacion.name,
+            "latitude": estacion.latitude,
+            "longitude": estacion.longitude,
+            "bikes": estacion.bikes,
+            "free": estacion.free,
+        })
+    # Indiquem les columnes perquè, si la llista és buida, el DataFrame les tingui igualment
+    return pd.DataFrame(filas, columns=columnas)
 
 
 def visualizar_estaciones(df: pd.DataFrame) -> None:
@@ -107,7 +138,17 @@ def visualizar_estaciones(df: pd.DataFrame) -> None:
     """
     # Implementa aquí la lógica para crear un gráfico de barras que muestre
     # las 10 estaciones con más bicicletas disponibles
-    pass
+    # Ens quedem amb les 10 estacions amb més bicicletes
+    top10 = df.nlargest(10, "bikes")
+
+    plt.figure(figsize=(10, 6))
+    plt.barh(top10["name"], top10["bikes"])
+    # Invertim l'eix perquè la que té més bicicletes quedi a dalt
+    plt.gca().invert_yaxis()
+    plt.xlabel("Bicicletas disponibles")
+    plt.title("Las 10 estaciones con más bicicletas disponibles")
+    plt.tight_layout()
+    plt.show()
 
 
 if __name__ == "__main__":
@@ -153,4 +194,3 @@ if __name__ == "__main__":
             print("No se pudieron obtener las estaciones.")
     else:
         print("El sistema 'bicing' no está disponible en pybikes.")
-
