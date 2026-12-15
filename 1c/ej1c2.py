@@ -35,7 +35,18 @@ def get_stations_data():
     # 2. Verificar que la respuesta sea correcta (código 200)
     # 3. Extraer y devolver el objeto 'data' del JSON recibido
     # 4. Manejar posibles errores (conexión, formato, etc.)
-    pass
+    try:
+        # Fem la petició GET (sense timeout: el test comprova que només hi passem la URL)
+        respuesta = requests.get(url)
+
+        if respuesta.status_code == 200:
+            # Retornem només la part "data" del JSON
+            # .get() retorna None si "data" no existeix, sense donar error
+            return respuesta.json().get("data")
+
+        return None
+    except (requests.exceptions.RequestException, ValueError):
+        return None
 
 
 def get_station_info(stations_data, station_id):
@@ -55,8 +66,17 @@ def get_station_info(stations_data, station_id):
     # 2. Buscar la estación con el ID proporcionado en la lista de estaciones
     # 3. Devolver la información completa de esa estación
     # 4. Si no existe, devolver None
-    pass
+    # Comprovem que tenim dades i que hi ha la llista d'estacions
+    if stations_data is None or "stations" not in stations_data:
+        return None
 
+    # Recorrem les estacions una per una fins trobar la que té aquest ID
+    for estacion in stations_data["stations"]:
+        if estacion.get("station_id") == station_id:
+            return estacion
+
+    # Si hem acabat el bucle sense trobar-la, no existeix
+    return None
 
 def get_station_coordinates(station_info):
     """
@@ -74,8 +94,16 @@ def get_station_coordinates(station_info):
     # 2. Extraer los valores de latitud y longitud del diccionario
     # 3. Devolver ambos valores como una tupla (lat, lon)
     # 4. Manejar casos donde los campos no existan
-    pass
+    # Si no hi ha estació, no hi ha coordenades
+    if station_info is None:
+        return None
 
+    # Si falta la latitud o la longitud, no podem retornar les coordenades
+    if "lat" not in station_info or "lon" not in station_info:
+        return None
+
+    # Retornem una tupla (latitud, longitud)
+    return (station_info["lat"], station_info["lon"])
 
 def create_stations_dataframe(stations_data):
     """
@@ -93,7 +121,23 @@ def create_stations_dataframe(stations_data):
     # 2. Crear una lista de diccionarios con la información básica de cada estación
     # 3. Convertir esa lista en un DataFrame de pandas
     # 4. El DataFrame debe tener las columnas: 'station_id', 'latitude', 'longitude', 'name'
-    pass
+    # Comprovem que tenim dades i que hi ha la llista d'estacions
+    if stations_data is None or "stations" not in stations_data:
+        return None
+
+    # Creem una llista de diccionaris: cada diccionari serà una fila del DataFrame
+    filas = []
+    for estacion in stations_data["stations"]:
+        filas.append({
+            "station_id": estacion.get("station_id"),
+            "latitude": estacion.get("lat"),
+            "longitude": estacion.get("lon"),
+            "name": estacion.get("name"),
+        })
+
+    # Convertim la llista en DataFrame indicant les columnes
+    # (si la llista és buida, tindrem un DataFrame buit però amb les columnes correctes)
+    return pd.DataFrame(filas, columns=["station_id", "latitude", "longitude", "name"])
 
 
 if __name__ == '__main__':
