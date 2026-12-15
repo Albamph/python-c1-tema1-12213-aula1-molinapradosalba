@@ -41,8 +41,24 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
         # 3. Si la ruta es cualquier otra, envía una respuesta 404
 
         # PISTA: Para obtener la IP del cliente puedes usar el método auxiliar _get_client_ip()
-        pass
+        if self.path == "/ip":
+            # Obtenim la IP del client amb el mètode auxiliar
+            ip_cliente = self._get_client_ip()
+            # Convertim el diccionari a text JSON
+            cuerpo = json.dumps({"ip": ip_cliente})
 
+            # Enviem el codi d'estat 200 (tot correcte)
+            self.send_response(200)
+            # Indiquem que el contingut és JSON
+            self.send_header("Content-Type", "application/json")
+            # Tanquem les capçaleres (obligatori abans d'enviar el contingut)
+            self.end_headers()
+            # Enviem el contingut convertit a bytes
+            self.wfile.write(cuerpo.encode("utf-8"))
+        else:
+            # Qualsevol altra ruta no existeix: 404 Not Found
+            self.send_response(404)
+            self.end_headers()
 
     def _get_client_ip(self):
         """
@@ -57,7 +73,19 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
         # 1. Verifica si existe el encabezado 'X-Forwarded-For' (común en servidores con proxy)
         # 2. Si no existe, verifica otros encabezados comunes como 'X-Real-IP'
         # 3. Como último recurso, utiliza self.client_address[0]
-        pass
+        # 1. Si hi ha un proxy pel mig, la IP real ve a X-Forwarded-For
+        ip_reenviada = self.headers.get("X-Forwarded-For")
+        if ip_reenviada:
+            # Pot portar diverses IP separades per comes: la primera és la del client
+            return ip_reenviada.split(",")[0].strip()
+
+        # 2. Alguns servidors fan servir X-Real-IP
+        ip_real = self.headers.get("X-Real-IP")
+        if ip_real:
+            return ip_real
+
+        # 3. Si no hi ha cap capçalera, agafem l'adreça directa de la connexió
+        return self.client_address[0]
 
 
 def create_server(host="localhost", port=8000):
