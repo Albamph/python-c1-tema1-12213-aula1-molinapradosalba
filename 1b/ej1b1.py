@@ -37,7 +37,33 @@ def get_nonexistent_resource():
     # 2. Capturar la excepción o error HTTP (no interrumpir la ejecución)
     # 3. Extraer la información solicitada del error
     # 4. Devolver un diccionario con la información del error
-    pass
+    try:
+        # Fem la petició GET a l'adreça incorrecta
+        respuesta = requests.get(url, timeout=10)
+
+        # raise_for_status() llança un error si el codi és 4xx o 5xx
+        respuesta.raise_for_status()
+
+        # Si arribem aquí, no hi ha hagut error (no hauria de passar amb aquesta URL)
+        return {
+            "status_code": respuesta.status_code,
+            "error_message": None,
+            "requested_url": url,
+        }
+    except requests.exceptions.HTTPError as error:
+        # Error HTTP (per exemple, 404): el servidor ha respost, però amb un codi d'error
+        return {
+            "status_code": respuesta.status_code,
+            "error_message": str(error),
+            "requested_url": url,
+        }
+    except Exception as error:
+        # Qualsevol altre error (per exemple, de connexió): no hi ha resposta, i per tant no hi ha codi
+        return {
+            "status_code": None,
+            "error_message": str(error),
+            "requested_url": url,
+        }
 
 if __name__ == "__main__":
     # Ejemplo de uso de la función
