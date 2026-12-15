@@ -73,7 +73,20 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
             # Nota: Para los nombres de campo también se aceptan variaciones como:
             # - Para el código: "code" o "status"
             # - Para el mensaje: "message", "descripcion" o "detail"
-            pass
+            # Creem el diccionari amb el missatge d'error personalitzat
+            error = {
+                "code": 404,
+                "message": f"Recurso {self.path} no encontrado",
+            }
+
+            # Enviem el codi 404 (Not Found)
+            self.send_response(404)
+            # Indiquem que el contingut és JSON
+            self.send_header("Content-Type", "application/json")
+            # Tanquem les capçaleres
+            self.end_headers()
+            # Enviem el JSON convertit a bytes
+            self.wfile.write(json.dumps(error).encode("utf-8"))
 
 
 def create_server(host="localhost", port=8000):
