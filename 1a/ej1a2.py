@@ -29,7 +29,21 @@ def get_user_ip_json():
     # 3. Convertir la respuesta a formato JSON
     # 4. Extraer y devolver la IP del campo "ip" del objeto JSON
     # 5. Devolver None si hay algún error
-    pass
+    try:
+        # Demanem la IP en format JSON afegint ?format=json a l'adreça
+        respuesta = requests.get("https://api.ipify.org?format=json", timeout=10)
+
+        if respuesta.status_code == 200:
+            # .json() converteix la resposta en un diccionari de Python
+            datos = respuesta.json()
+            # Agafem el valor de la clau "ip"
+            return datos["ip"]
+
+        # Si el codi no és 200, alguna cosa ha fallat
+        return None
+    except Exception:
+        # Si hi ha un error de connexió (o qualsevol altre), retornem None
+        return None
 
 def get_response_info():
     """
@@ -48,7 +62,23 @@ def get_response_info():
     #    - 'elapsed_time': El tiempo que tardó la petición (en milisegundos)
     #    - 'response_size': El tamaño de la respuesta en bytes
     # 4. Devolver None si hay algún error
-    pass
+    try:
+        respuesta = requests.get("https://api.ipify.org?format=json", timeout=10)
+
+        if respuesta.status_code == 200:
+            # Construïm un diccionari amb la informació de la resposta
+            return {
+                # Tipus de contingut (ve a les capçaleres de la resposta)
+                "content_type": respuesta.headers["Content-Type"],
+                # Temps que ha tardat la petició, passat de segons a mil·lisegons
+                "elapsed_time": respuesta.elapsed.total_seconds() * 1000,
+                # Mida de la resposta en bytes
+                "response_size": len(respuesta.content),
+            }
+
+        return None
+    except Exception:
+        return None
 
 if __name__ == "__main__":
     # Ejemplo de uso de las funciones
