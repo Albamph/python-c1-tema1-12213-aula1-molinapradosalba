@@ -28,7 +28,19 @@ def get_user_ip():
     # 2. Verificar si la petición fue exitosa (código 200)
     # 3. Devolver el texto de la respuesta directamente (contiene la IP)
     # 4. Devolver None si hay algún error
-    pass
+    try:
+        # Fem la petició GET a l'API (si tarda més de 10 s, la tallem)
+        respuesta = requests.get("https://api.ipify.org", timeout=10)
+
+        # Si el codi és 200, tot ha anat bé: el text és la IP
+        if respuesta.status_code == 200:
+            return respuesta.text
+
+        # Qualsevol altre codi (404, 500...) vol dir que alguna cosa ha fallat
+        return None
+    except Exception:
+        # Si hi ha un error de connexió (o qualsevol altre), retornem None
+        return None
 
 if __name__ == "__main__":
     # Ejemplo de uso de la función
